@@ -8,6 +8,7 @@ Live: https://snottledev.github.io/web/CosmicHorror/
 
 - Assembly Capacity against the Deployment Capacity, with the Overextension penalty (p.99).
 - Carry Capacity, one copy of each Carry Cost 0 item (p.98), Unique items, and per-Subject and per-Assembly item caps.
+- Optional name for each Subject (or group), shown on the PDF.
 - Protagonist Strengths (one; two for Coteries) and Coterie equipment choices.
 - Unaligned group sizes and package limits, Favoured Employment (once per list) and the Corruption 5+ hiring rule (p.293).
 - Dreamtide Entourage per Patron (p.188), Nine-Horn Celebrant allowance (p.228), Reanimator's League and Pickman Society mini-assembly make-up (p.246, p.264), Animal Companion owners (p.304).

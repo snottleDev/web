@@ -86,7 +86,7 @@ function validate() {
   const counts = {}; state.entries.forEach(e => { const k = e.kind + ':' + e.id; counts[k] = (counts[k] || 0) + 1; });
   const uniqueSeen = {}; const perAsm = {};
   state.entries.forEach(e => {
-    const d = defOf(e); const who = d.name;
+    const d = defOf(e); const who = e.nick ? `${e.nick} (${d.name})` : d.name;
     const used = carryUsed(e), lim = d.carry ?? 0;
     if ((e.kind === 'core' || e.kind === 'coterie') && used > lim) bad(`${who} carries ${used} but has Carry Capacity ${lim}.`);
     const zero = {}; const perCat = {};
@@ -193,6 +193,7 @@ function cardHTML(e) {
   h += ` <span class="meta">p.${d.page}</span></div><div class="meta">Capacity ${capOf(e)}${(e.kind === 'core' || e.kind === 'coterie') ? ` · <span class="carry ${carryUsed(e) > d.carry ? 'over' : ''}">Carry ${carryUsed(e)}/${d.carry}</span>` : ''}`;
   if (!P) h += ` <button class="btn small" data-act="dup" type="button">Copy</button> <button class="btn small danger" data-act="del" type="button">Remove</button>`;
   h += `</div></div>`;
+  h += `<div class="row"><label class="f nick">${d.group ? 'Group name' : 'Name'}<input type="text" data-act="nick" maxlength="60" placeholder="e.g. Agent Harlan Voss" value="${esc(e.nick || '')}"></label></div>`;
   if (P && e.kind === 'core') h += `<div class="row"><select data-act="swapProt">${A.subjects.filter(s => s.protagonist).map(s => `<option ${s.id === e.id ? 'selected' : ''} value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>`;
   if (P && e.kind === 'coterie') h += `<div class="row"><select data-act="swapCot">${D.coteries.map(s => `<option ${s.id === e.id ? 'selected' : ''} value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>`;
   h += statTable(d.stats);
@@ -226,7 +227,7 @@ function cardHTML(e) {
   if (e.kind === 'animal' || d.entourage) {
     const field = e.kind === 'animal' ? 'owner' : 'patron';
     const cands = state.entries.filter(x => x !== e && (e.kind === 'animal' ? (x.kind === 'core' || x.kind === 'coterie' || x.kind === 'unaligned') && !NON_HUMAN.has(x.id) : (x.kind === 'core' && !defOf(x).entourage)));
-    h += `<div class="row"><label class="f">${e.kind === 'animal' ? 'Owner' : 'Patron'}<select data-act="${field}"><option value="">Choose…</option>${cands.map(x => `<option value="${x.uid}" ${e[field] === x.uid ? 'selected' : ''}>${esc(defOf(x).name)}${isProtag(x) ? ' (Protagonist)' : ''}</option>`).join('')}</select></label></div>`;
+    h += `<div class="row"><label class="f">${e.kind === 'animal' ? 'Owner' : 'Patron'}<select data-act="${field}"><option value="">Choose…</option>${cands.map(x => `<option value="${x.uid}" ${e[field] === x.uid ? 'selected' : ''}>${esc(label(x))}${isProtag(x) ? ' (Protagonist)' : ''}</option>`).join('')}</select></label></div>`;
   }
   return h + `</article>`;
 }
@@ -266,11 +267,15 @@ function setup() {
       state.entries = state.entries.filter(x => x !== e);
       state.entries.forEach(x => { if (x.owner === e.uid) x.owner = ''; if (x.patron === e.uid) x.patron = ''; });
     }
-    if (b.dataset.act === 'dup') { const c = JSON.parse(JSON.stringify(e)); c.uid = uid(); c.favoured = false; state.entries.splice(state.entries.indexOf(e) + 1, 0, c); }
+    if (b.dataset.act === 'dup') { const c = JSON.parse(JSON.stringify(e)); c.uid = uid(); c.favoured = false; c.nick = ''; state.entries.splice(state.entries.indexOf(e) + 1, 0, c); }
     if (b.dataset.act === 'rmItem') e.items.splice(Number(b.dataset.ix), 1);
     render();
   });
+  $('#roster').addEventListener('input', ev => {
+    const t = ev.target; if (t.dataset.act !== 'nick') return; const e = entryOf(t); if (e) e.nick = t.value;
+  });
   $('#roster').addEventListener('change', ev => {
+    if (ev.target.dataset.act === 'nick') return;
     const t = ev.target; const e = entryOf(t); if (!e) return; const act = t.dataset.act;
     if (act === 'weapon') e.weapons = t.checked ? [...e.weapons, t.value] : e.weapons.filter(w => w !== t.value);
     if (act === 'addItem' && t.value) { const [cat, ...n] = t.value.split('|'); e.items.push({ cat, name: n.join('|') }); }
@@ -294,6 +299,7 @@ function setup() {
   render();
   setInterval(() => localStorage.setItem(STORE + '-current', JSON.stringify(state)), 2000);
 }
+function label(e) { return e.nick ? `${e.nick} (${defOf(e).name})` : defOf(e).name; }
 function entryOf(el) { const c = el.closest('[data-uid]'); return c && state.entries.find(e => e.uid === c.dataset.uid); }
 function loadAll() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
 function refreshSaved() { const all = loadAll(); $('#savedLists').innerHTML = `<option value="">Load saved…</option>` + Object.keys(all).sort().map(k => `<option>${esc(k)}</option>`).join(''); }
@@ -339,7 +345,7 @@ function makePdf() {
     if (e.items.length) lines.push(['Equipment', e.items.map(i => { const r = itemDef(i.cat, i.name); return `${i.name} (${r?.item.cc ?? '?'}${r?.item.use ? ', 1/Incident' : ''}${r?.item.equation ? ', ' + r.item.equation : ''}; p.${r?.item.page ?? '?'})`; }).join('; ')]);
     if (d.fixed) lines.push(['Always carries', d.fixed.join(', ')]);
     if (d.rules?.length && !d.burden) lines.push(['Special rules', d.rules.join(', ') + ` (p.${d.page})`]);
-    if (e.kind === 'animal' || d.entourage) { const o = state.entries.find(x => x.uid === (e.owner || e.patron)); lines.push([e.kind === 'animal' ? 'Owner' : 'Patron', o ? defOf(o).name : '-']); }
+    if (e.kind === 'animal' || d.entourage) { const o = state.entries.find(x => x.uid === (e.owner || e.patron)); lines.push([e.kind === 'animal' ? 'Owner' : 'Patron', o ? label(o) : '-']); }
     if (e.favoured) lines.push(['Note', 'Favoured Employment (-1 Capacity)']);
 
     // estimate height
@@ -347,7 +353,8 @@ function makePdf() {
     let h = 16; lines.forEach(([k, v]) => h += doc.splitTextToSize(ascii(v), W - 32).length * 4.1 + 0.6);
     need(h + 4);
     const top = y;
-    font('bold', 12.5); doc.text(ascii(d.name + (d.group ? ` x${e.size}` : '')), M + 2, y + 5);
+    font('bold', 12.5); const ttl = (e.nick ? e.nick : d.name) + (d.group ? ` x${e.size}` : ''); doc.text(ascii(ttl), M + 2, y + 5);
+    if (e.nick) { const tw = doc.getTextWidth(ascii(ttl)); font('normal', 9.5); doc.setTextColor(90); doc.text(ascii(d.name), M + 4 + tw, y + 5); doc.setTextColor(0); }
     font('normal', 8.5); doc.setTextColor(90);
     const right = `${tags.join(' / ')}${tags.length ? '   ' : ''}Capacity ${capOf(e)}${(e.kind === 'core' || e.kind === 'coterie') ? `   Carry ${carryUsed(e)}/${d.carry}` : ''}   p.${d.page}`;
     doc.text(ascii(right), M + W - 2, y + 5, { align: 'right' }); doc.setTextColor(0);
