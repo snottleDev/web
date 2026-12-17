@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmic Horror – Assembly Builder</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="data.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Assembly Builder</h1>
+    <p class="sub">Unofficial list builder for <em>Cosmic Horror</em> (Rules V1.0). Page numbers refer to the rulebook.</p>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="btnNew" type="button">New</button>
+    <button class="btn" id="btnSave" type="button">Save</button>
+    <select id="savedLists" aria-label="Saved lists"><option value="">Load saved…</option></select>
+    <button class="btn primary" id="btnPdf" type="button">Download A4 PDF</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel setup">
+    <label class="f">List name<input id="listName" type="text" placeholder="Untitled Assembly"></label>
+    <label class="f">Assembly<select id="assembly"></select></label>
+    <label class="f">Deployment Capacity<input id="deployCap" type="number" min="0" step="1" value="8"></label>
+  </section>
+
+  <section class="panel summary" id="summary"></section>
+  <section class="panel warnings" id="warnings" aria-live="polite"></section>
+
+  <section id="roster"></section>
+
+  <section class="panel add">
+    <h2>Add Subjects</h2>
+    <div id="addButtons"></div>
+  </section>
+
+  <p class="foot">Unofficial fan tool, not affiliated with Spectre Miniatures. Cosmic Horror is © Spectre Miniatures Limited. Rules text is not reproduced here; look up each rule by its page number. Lists are saved in this browser only.</p>
+</main>
+<div id="toast" class="toast" role="status"></div>
+</body>
+</html>
