@@ -7,6 +7,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const STORE = 'ch-assembly-lists-v1';
 const NON_HUMAN = new Set(['deep-one', 'recruited-ghoul', 'the-unmade', 'corporal-hume', 'dog', 'cat']);
+// portraits: monstrous Subjects get the classified stamp; some have a usual sex; some already have a name in the book
+const MONSTROUS = new Set(['deep-one', 'recruited-ghoul', 'the-unmade']);
+const USUAL_SEX = { 'nurse-evangeline-dross': 'f', 'the-heiress-of-the-deep': 'f', 'the-barrow-mother': 'f', 'witch-of-arkham': 'f', 'the-witch-of-walpurgis-street': 'f', 'dr-alton-graves': 'm', 'corporal-hume': 'm', 'the-terrible-old-man': 'm' };
+const NAMED = new Set(['dr-alton-graves', 'nurse-evangeline-dross', 'corporal-hume']);
 const PENALTY = { 1: 'Fractured Purpose: all Subjects start with 1 Disruption', 2: 'Increased Exposure: Cosmic Horror starts +1', 3: 'Strained Authority: your opponent builds the whole Mythos Deck' };
 
 const ASM = Object.fromEntries(D.assemblies.map(a => [a.id, a]));
@@ -24,12 +28,12 @@ state = blank('fbst');
 
 function blank(asm) {
   const s = { name: '', assembly: asm, deployCap: D.safeCapacity, strengths: [], kit: [], entries: [] };
-  if (asm === 'coterie') s.entries.push({ uid: uid(), kind: 'coterie', id: D.coteries[0].id, weapons: [], items: [] });
-  else s.entries.push({ uid: uid(), kind: 'core', id: ASM[asm].subjects.find(x => x.protagonist).id, weapons: [], items: [] });
+  if (asm === 'coterie') s.entries.push({ uid: uid(), kind: 'coterie', id: D.coteries[0].id, weapons: [], items: [], isNew: true });
+  else s.entries.push({ uid: uid(), kind: 'core', id: ASM[asm].subjects.find(x => x.protagonist).id, weapons: [], items: [], isNew: true });
   return s;
 }
 function newEntry(kind, id) {
-  const e = { uid: uid(), kind, id, weapons: [], items: [] };
+  const e = { uid: uid(), kind, id, weapons: [], items: [], isNew: true };
   const d = defOf(e);
   if (kind === 'unaligned' && d.group) { e.size = 1; e.packages = [d.packages?.[0] || '']; }
   else if (kind === 'unaligned' && d.packages) e.packages = [d.packages[0]];
@@ -45,6 +49,46 @@ const asm = () => state.assembly === 'coterie' ? null : ASM[state.assembly];
 const protag = () => state.entries[0];
 const protagDef = () => defOf(protag());
 const isProtag = e => e === state.entries[0];
+
+/* ---------- portraits ---------- */
+const P9 = window.CHPortrait;
+const plain = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+const castFor = nick => nick && P9.cast.find(c => plain(c.name) === plain(nick));
+const hash = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+const takesName = e => e.kind !== 'animal' && e.portrait.sex !== 'x';
+/* e.portrait holds the finished recipe, so a saved list keeps its faces even if new parts are drawn later. */
+function setFace(e, sex, seed) {
+  if (sex === 'x') { e.portrait = { sex: 'x' }; return; }
+  const { name, ...spec } = P9.random({ sex, seed });
+  e.portrait = spec;
+}
+function setName(e) { e.nick = e.autoNick = P9.random({ sex: e.portrait.sex }).name; }
+const nameIsOurs = e => !e.nick || e.nick === e.autoNick;
+/* Gives every entry a portrait. New entries also get a default name; lists saved before portraits existed keep blank names blank. */
+function dress(e) {
+  if (e.kind === 'animal') { delete e.isNew; return; }
+  if (!e.portrait) {
+    const c = castFor(e.nick);
+    if (c) { const { id, name, role, ...spec } = c; e.portrait = { ...spec }; }
+    else setFace(e, MONSTROUS.has(e.id) ? 'x' : USUAL_SEX[e.id], e.isNew ? undefined : hash(e.uid));
+  }
+  if (e.isNew && nameIsOurs(e)) {
+    if (takesName(e) && e.kind !== 'coterie' && !NAMED.has(e.id) && !defOf(e).group) setName(e); else e.nick = '';
+  }
+  delete e.isNew;
+}
+function portraitSVG(e) {
+  if (e.kind === 'animal') return P9.special[e.id]();
+  return e.portrait.sex === 'x' ? P9.special.classified() : P9.svg(e.portrait);
+}
+function rasterise(svg) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => { try { const c = document.createElement('canvas'); c.width = 660; c.height = 810; c.getContext('2d').drawImage(img, 0, 0, 660, 810); res(c.toDataURL('image/png')); } catch (err) { res(null); } };
+    img.onerror = () => res(null);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg', '<svg width="1100" height="1350"'));
+  });
+}
 
 /* ---------- capacity ---------- */
 function capOf(e) {
@@ -171,6 +215,7 @@ function statTable(st) {
 function rulesLine(d) { return d.rules?.length ? `<div class="rules"><b>Special rules:</b> ${d.rules.map(esc).join(', ')} <span>(p.${d.page})</span></div>` : ''; }
 
 function render() {
+  state.entries.forEach(dress);
   $('#listName').value = state.name;
   $('#assembly').value = state.assembly;
   $('#deployCap').value = state.deployCap;
@@ -193,11 +238,16 @@ function cardHTML(e) {
   h += ` <span class="meta">p.${d.page}</span></div><div class="meta">Capacity ${capOf(e)}${(e.kind === 'core' || e.kind === 'coterie') ? ` · <span class="carry ${carryUsed(e) > d.carry ? 'over' : ''}">Carry ${carryUsed(e)}/${d.carry}</span>` : ''}`;
   if (!P) h += ` <button class="btn small" data-act="dup" type="button">Copy</button> <button class="btn small danger" data-act="del" type="button">Remove</button>`;
   h += `</div></div>`;
+  h += `<div class="who"><div class="photo" aria-hidden="true">${portraitSVG(e)}</div><div class="whom">`;
   h += `<div class="row"><label class="f nick">${d.group ? 'Group name' : 'Name'}<input type="text" data-act="nick" maxlength="60" placeholder="e.g. Agent Harlan Voss" value="${esc(e.nick || '')}"></label></div>`;
+  if (e.kind !== 'animal') {
+    const sx = e.portrait.sex;
+    h += `<div class="row face"><span class="seg" role="group" aria-label="Portrait">${[['m', 'Male'], ['f', 'Female'], ['x', 'Classified']].map(([k, t]) => `<button class="btn small" type="button" data-act="sex" data-sex="${k}" aria-pressed="${sx === k}">${t}</button>`).join('')}</span>${sx === 'x' ? '' : '<button class="btn small" type="button" data-act="newface">New face</button> <button class="btn small" type="button" data-act="newname">New name</button>'}</div>`;
+  }
   if (P && e.kind === 'core') h += `<div class="row"><select data-act="swapProt">${A.subjects.filter(s => s.protagonist).map(s => `<option ${s.id === e.id ? 'selected' : ''} value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>`;
   if (P && e.kind === 'coterie') h += `<div class="row"><select data-act="swapCot">${D.coteries.map(s => `<option ${s.id === e.id ? 'selected' : ''} value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>`;
   h += statTable(d.stats);
-  h += rulesLine(d);
+  h += rulesLine(d) + '</div></div>';
   if (d.burden) h += `<div class="rules"><b>Burden:</b> ${esc(d.burden)} · <b>Personal Design:</b> ${esc(d.design)} · <b>Signature items:</b> ${esc(d.signature)}</div>`;
   if (d.note) h += `<div class="rules">${esc(d.note)}</div>`;
   if (d.strengths && P) {
@@ -267,7 +317,14 @@ function setup() {
       state.entries = state.entries.filter(x => x !== e);
       state.entries.forEach(x => { if (x.owner === e.uid) x.owner = ''; if (x.patron === e.uid) x.patron = ''; });
     }
-    if (b.dataset.act === 'dup') { const c = JSON.parse(JSON.stringify(e)); c.uid = uid(); c.favoured = false; c.nick = ''; state.entries.splice(state.entries.indexOf(e) + 1, 0, c); }
+    if (b.dataset.act === 'dup') { const c = JSON.parse(JSON.stringify(e)); c.uid = uid(); c.favoured = false; c.nick = ''; if (c.portrait && c.portrait.sex !== 'x') setFace(c, c.portrait.sex); c.isNew = true; state.entries.splice(state.entries.indexOf(e) + 1, 0, c); }
+    if (b.dataset.act === 'sex') {
+      if (e.portrait.sex === b.dataset.sex && (e.nick || !takesName(e))) return;
+      const ours = nameIsOurs(e); if (e.portrait.sex !== b.dataset.sex) setFace(e, b.dataset.sex);
+      if (ours) { if (takesName(e)) setName(e); else e.nick = ''; }
+    }
+    if (b.dataset.act === 'newface') setFace(e, e.portrait.sex);
+    if (b.dataset.act === 'newname') setName(e);
     if (b.dataset.act === 'rmItem') e.items.splice(Number(b.dataset.ix), 1);
     render();
   });
@@ -275,13 +332,19 @@ function setup() {
     const t = ev.target; if (t.dataset.act !== 'nick') return; const e = entryOf(t); if (e) e.nick = t.value;
   });
   $('#roster').addEventListener('change', ev => {
-    if (ev.target.dataset.act === 'nick') return;
+    if (ev.target.dataset.act === 'nick') { // a name from the Lyle Expedition brings its own portrait
+      const e = entryOf(ev.target), c = e && e.kind !== 'animal' && castFor(e.nick); if (!c) return;
+      const { id, name, role, ...spec } = c; e.portrait = { ...spec };
+      ev.target.closest('.card').querySelector('.photo').innerHTML = portraitSVG(e);
+      ev.target.closest('.card').querySelectorAll('[data-sex]').forEach(x => x.setAttribute('aria-pressed', x.dataset.sex === spec.sex));
+      return;
+    }
     const t = ev.target; const e = entryOf(t); if (!e) return; const act = t.dataset.act;
     if (act === 'weapon') e.weapons = t.checked ? [...e.weapons, t.value] : e.weapons.filter(w => w !== t.value);
     if (act === 'addItem' && t.value) { const [cat, ...n] = t.value.split('|'); e.items.push({ cat, name: n.join('|') }); }
     if (act === 'str') { const multi = protagDef().strengths.choose > 1; state.strengths = multi ? (t.checked ? [...state.strengths, t.value] : state.strengths.filter(s => s !== t.value)) : [t.value]; }
     if (act === 'kit') { const multi = protagDef().kit.choose > 1; state.kit = multi ? (t.checked ? [...state.kit, t.value] : state.kit.filter(s => s !== t.value)) : [t.value]; }
-    if (act === 'swapProt' || act === 'swapCot') { e.id = t.value; e.weapons = []; e.items = []; state.strengths = []; state.kit = []; }
+    if (act === 'swapProt' || act === 'swapCot') { if (nameIsOurs(e)) { delete e.portrait; e.isNew = true; } e.id = t.value; e.weapons = []; e.items = []; state.strengths = []; state.kit = []; }
     if (act === 'size') { e.size = Number(t.value); const d = defOf(e); e.packages = Array.from({ length: e.size }, (_, i) => e.packages[i] || d.packages[0]); }
     if (act === 'pkg') e.packages[Number(t.dataset.ix)] = t.value;
     if (act === 'fav') { state.entries.forEach(x => x.favoured = false); e.favoured = t.checked; }
@@ -329,9 +392,10 @@ const THEMES = {
   coterie: { top: 'UNAFFILIATED  ·  NO ORGANISATION ACKNOWLEDGED', title: 'PERSONAL PAPERS', sub: 'Associates and Retainers', stamp: 'PRIVATE', record: 'ASSOCIATE', leader: 'Principal', prefix: 'CO', foot: 'Found among the effects of the deceased.', sign: ['Principal', 'Executor'] },
 };
 
-function makePdf() {
+async function makePdf() {
   if (!window.jspdf) { toast('The PDF tool did not load. Check your connection and reload.', true); return; }
   const { jsPDF } = window.jspdf;
+  const photos = await Promise.all(state.entries.map(e => rasterise(portraitSVG(e))));
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const A = asm(); const PD = protagDef(); const P0 = protag();
   const T = THEMES[state.assembly] || THEMES.coterie;
@@ -435,9 +499,12 @@ function makePdf() {
     // photo box
     const px = M + 2, py = y;
     doc.setLineWidth(0.3); doc.rect(px, py, photoW, photoH);
+    if (photos[ix]) doc.addImage(photos[ix], 'PNG', px, py, photoW, photoH, 'portrait' + ix, 'FAST'), doc.rect(px, py, photoW, photoH);
+    else {
     doc.setLineDashPattern([0.8, 0.8], 0); doc.line(px, py, px + photoW, py + photoH); doc.line(px + photoW, py, px, py + photoH); doc.setLineDashPattern([], 0);
     doc.setFillColor(255); doc.rect(px + 2, py + photoH / 2 - 3.2, photoW - 4, 6.4, 'F'); B();
     font('helvetica', 'bold', 5); doc.text(['PHOTOGRAPH', 'ON FILE'], px + photoW / 2, py + photoH / 2 - 0.6, { align: 'center' });
+    }
     // name and role
     font('courier', 'bold', 13); { const nm = ascii(e.nick || d.name); fit(nm, PW - M - 2 - 6 * 10.5 - bodyX - 3, 13, 8); doc.text(nm, bodyX, y + 4); }
     font('times', 'italic', 10); doc.text(ascii(e.nick ? role : (tags.join('  ·  ') || role)), bodyX, y + 9);

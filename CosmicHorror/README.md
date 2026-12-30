@@ -13,6 +13,16 @@ Live: https://snottledev.github.io/web/CosmicHorror/
 - Unaligned group sizes and package limits, Favoured Employment (once per list) and the Corruption 5+ hiring rule (p.293).
 - Dreamtide Entourage per Patron (p.188), Nine-Horn Celebrant allowance (p.228), Reanimator's League and Pickman Society mini-assembly make-up (p.246, p.264), Animal Companion owners (p.304).
 
+## Portraits
+
+Every entry gets a flat black-and-white portrait, drawn in the browser by `portraits.js` from a stock of parts (no image files or outside service). New entries also get a made-up default name.
+
+- Male / Female / Classified switches the portrait. A default name changes with it; a name you typed is kept.
+- New face and New name redraw one or the other.
+- Deep One, The Unmade and Recruited Ghoul start as Classified. Dog and Cat have fixed portraits.
+- Portraits are saved with the list and printed in the photo boxes of the PDF. Lists saved before portraits existed get faces, but blank names stay blank.
+- The nine names in the `cast` list in `portraits.js` bring their own hand-made portrait when typed in the Name field.
+
 ## Data and errata
 
 Everything the builder knows is in `data.js`. Edit it to apply errata. Rules are listed by name and page number only; the rules text is not reproduced.
