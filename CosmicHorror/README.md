@@ -23,6 +23,14 @@ Every entry gets a flat black-and-white portrait, drawn in the browser by `portr
 - Portraits are saved with the list and printed in the photo boxes of the PDF. Lists saved before portraits existed get faces, but blank names stay blank.
 - The nine names in the `cast` list in `portraits.js` bring their own hand-made portrait when typed in the Name field.
 
+## Versions
+
+The builder's own version is shown in the header. With every update, raise `VERSION` and `UPDATED` at the top of `app.js`, raise the `?v=` numbers in `index.html` to match (so browsers fetch the new files), and add a line here.
+
+- **1.2** (30 Dec 2026): portraits, default names, Classified stamp, version number.
+- **1.1** (30 Dec 2026): dossier-style PDF.
+- **1.0** (17 Dec 2026): first release, with optional names for Subjects.
+
 ## Data and errata
 
 Everything the builder knows is in `data.js`. Edit it to apply errata. Rules are listed by name and page number only; the rules text is not reproduced.

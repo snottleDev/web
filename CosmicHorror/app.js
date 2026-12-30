@@ -1,6 +1,7 @@
 /* Cosmic Horror – Assembly Builder. Data lives in data.js (window.CH_DATA). */
 (() => {
 'use strict';
+const VERSION = '1.2', UPDATED = '30 Dec 2026'; // raise both with every update, and the ?v= numbers in index.html
 const D = window.CH_DATA;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -292,6 +293,7 @@ function renderAdd() {
 
 /* ---------- events ---------- */
 function setup() {
+  $('#version').textContent = `Builder v${VERSION} · ${UPDATED}`;
   $('#assembly').innerHTML = D.assemblies.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('') + `<option value="coterie">Coterie (Unaffiliated Protagonist)</option>`;
   $('#assembly').addEventListener('change', ev => {
     const keep = { name: state.name, deployCap: state.deployCap };
