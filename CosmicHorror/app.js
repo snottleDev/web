@@ -313,92 +313,206 @@ function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.classNa
 const ascii = s => String(s ?? '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/°/g, ' deg').replace(/✓/g, '');
 function weaponProfileFor(name) { const n = WALIAS[name] || name; return { n, p: WPROF[n] }; }
 
+/* Letterheads: every faction gets its own dossier styling, Armitage first. */
+const THEMES = {
+  armitage: { top: 'MISKATONIC UNIVERSITY  ·  ARKHAM, MASSACHUSETTS', title: 'THE ARMITAGE SOCIETY', sub: 'Office of the Restricted Annex  —  Field Expedition Register', stamp: 'RESTRICTED', record: "FELLOW'S RECORD", leader: 'Leading Fellow', prefix: 'AS', foot: 'Property of the Restricted Annex. Not to be removed from the Library.', sign: ['Librarian, Restricted Annex', 'Senior Fellow'] },
+  fbst: { top: 'UNITED STATES DEPARTMENT OF JUSTICE  ·  SPECIAL PROJECTS BRANCH', title: 'FEDERAL BUREAU OF SPECIAL THREATS', sub: 'Containment Operation  —  Personnel Assignment Sheet', stamp: 'CLASSIFIED', record: 'AGENT FILE', leader: 'Officer in Charge', prefix: 'FBST', foot: 'Form 27-B (Revised). Unauthorised disclosure is a federal offence.', sign: ['Esoteric Auditor', 'Records Clerk'] },
+  afc: { top: 'CALHOUN FREIGHT & HAULAGE  ·  MISKATONIC RIVER DOCKS', title: 'THE ARKHAM FREIGHT COMPANY', sub: 'Bill of Lading  —  Crew Manifest', stamp: 'CONTENTS NOT INSPECTED', record: 'CREW MANIFEST', leader: 'Freight Boss', prefix: 'AFC', foot: 'Never open a sealed crate. Never ask about the destination.', sign: ['Freight Boss', 'Dispatcher'] },
+  concord: { top: 'BOOKING OFFICE  ·  BACK ROOMS, BALLROOMS & REVIVAL TENTS', title: 'THE CONCORD OF THE SACRED RHYTHM', sub: 'Engagement Contract  —  Band Roster', stamp: 'ONE NIGHT ONLY', record: 'PLAYER', leader: 'Bandleader', prefix: 'CSR', foot: 'The band plays on until the house lights change.', sign: ['Bandleader', 'House Manager'] },
+  order: { top: 'PAWTUXET  ·  PROVIDENCE  ·  SALEM', title: 'THE ORDER OF THE SALTED TONGUE', sub: 'Register of the Great Work  —  Adepts and Vessels', stamp: 'SEALED', record: 'ADEPT', leader: 'Resurrectionist', prefix: 'OST', foot: 'Do not call up that which you cannot put down.', sign: ['Resurrectionist', 'Archivist of Ash'] },
+  dreamtide: { top: 'BY PRIVATE INVITATION  ·  THE SALON OF THE DEEP', title: 'THE DREAMTIDE OF CTHULHU', sub: 'Salon Guest List  —  Clinical Observations', stamp: 'PRIVATE', record: 'GUEST', leader: 'Patroness', prefix: 'DT', foot: 'That is not dead which can eternal lie.', sign: ['Hostess', 'Attending Somniatrist'] },
+  church: { top: 'INNSMOUTH, MASSACHUSETTS  ·  NEW CHURCH GREEN', title: 'THE CHURCH OF THE ETERNAL BAPTISM', sub: 'Parish Register  —  Roll of the Faithful', stamp: 'OATH-BOUND', record: 'CONGREGANT', leader: 'Priest', prefix: 'CEB', foot: 'What is taken by the sea is returned by the sea.', sign: ['Priest of Dagon', 'Lamplighter'] },
+  ninehorn: { top: 'THE HILLS BEYOND DUNWICH  ·  HARVEST NIGHT', title: 'THE NINE-HORN CIRCLE', sub: 'Festival Rolls  —  Those Who Dance', stamp: 'HARVEST', record: 'CIRCLE MEMBER', leader: 'Barrow-Mother', prefix: 'NHC', foot: 'The harvest accepts all.', sign: ['Barrow-Mother', 'Furrow-Keeper'] },
+  reanimator: { top: 'ARKHAM  ·  BOLTON  ·  ST. ELOI', title: "THE REANIMATOR'S LEAGUE", sub: 'Clinical Case Notes  —  Staff Roster', stamp: 'SUPPRESSED', record: 'STAFF RECORD', leader: 'Physician in Charge', prefix: 'RL', foot: 'Freshness is everything.', sign: ['Physician in Charge', 'Theatre Nurse'] },
+  pickman: { top: 'NORTH END, BOSTON  ·  BY APPOINTMENT', title: 'THE PICKMAN SOCIETY', sub: 'Exhibition Catalogue  —  Contributors', stamp: 'PRIVATE VIEWING', record: 'CONTRIBUTOR', leader: 'Curator', prefix: 'PS', foot: 'All studies taken from life.', sign: ['Curator', 'Hanging Committee'] },
+  providence: { top: 'PROVIDENCE, RHODE ISLAND  ·  AMATEUR PRESS', title: 'THE PROVIDENCE CIRCLE', sub: 'The Lantern Below  —  List of Contributors', stamp: 'GALLEY PROOF', record: 'CONTRIBUTOR', leader: 'Corresponding Editor', prefix: 'PC', foot: 'Corrections must be returned before the next issue.', sign: ['Corresponding Editor', 'Proofreader'] },
+  coterie: { top: 'UNAFFILIATED  ·  NO ORGANISATION ACKNOWLEDGED', title: 'PERSONAL PAPERS', sub: 'Associates and Retainers', stamp: 'PRIVATE', record: 'ASSOCIATE', leader: 'Principal', prefix: 'CO', foot: 'Found among the effects of the deceased.', sign: ['Principal', 'Executor'] },
+};
+
 function makePdf() {
   if (!window.jspdf) { toast('The PDF tool did not load. Check your connection and reload.', true); return; }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-  const M = 14, W = 210 - 2 * M, BOTTOM = 297 - 14;
+  const A = asm(); const PD = protagDef(); const P0 = protag();
+  const T = THEMES[state.assembly] || THEMES.coterie;
+  const PW = 210, PH = 297, M = 16, W = PW - 2 * M, BOTTOM = PH - 20;
   let y = M;
-  const A = asm(); const PD = protagDef();
-  const font = (style, size) => { doc.setFont('helvetica', style); doc.setFontSize(size); };
-  const need = h => { if (y + h > BOTTOM) { doc.addPage(); y = M; } };
-  const text = (s, x, opts = {}) => { const lines = doc.splitTextToSize(ascii(s), opts.w || W - (x - M)); need(lines.length * (opts.lh || 4.2)); doc.text(lines, x, y + 3.2); y += lines.length * (opts.lh || 4.2); };
+  const font = (f, style, size) => { doc.setFont(f, style); doc.setFontSize(size); };
+  const B = () => { doc.setTextColor(0); doc.setDrawColor(0); doc.setFillColor(0); };
+  const W1 = () => { doc.setTextColor(255); };
+  const spaced = (t, x, yy, opt = {}) => {
+    const cs = opt.charSpace ?? 0.6, str = ascii(t), w = doc.getTextWidth(str) + cs * Math.max(0, str.length - 1);
+    const sx = opt.align === 'right' ? x - w : opt.align === 'center' ? x - w / 2 : x;
+    doc.text(str, sx, yy, { charSpace: cs });
+  };
+  const fit = (str, maxW, size, min) => { let sz = size; doc.setFontSize(sz); while (sz > min && doc.getTextWidth(str) > maxW) { sz -= 0.5; doc.setFontSize(sz); } return sz; };
+  const fileNo = T.prefix + '-' + (1920 + [...(state.name || 'x')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) % 19) + '/' + String([...(state.name || 'Untitled')].reduce((n, c) => (n * 17 + c.charCodeAt(0)) % 9973, 3)).padStart(4, '0');
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
-  font('bold', 18); doc.text(ascii(state.name || 'Untitled Assembly'), M, y + 6); y += 9;
-  font('normal', 10.5); doc.setTextColor(60);
-  text(`${A ? A.name : 'Coterie - ' + PD.name}   |   Assembly Capacity ${totalCap()} / ${state.deployCap}   |   ${modelCount()} models`, M);
-  if (A) text(`Assembly-wide rules (p.${A.page}): ${A.rules.join(', ')}`, M);
-  doc.setTextColor(0); y += 2;
-  doc.setDrawColor(120); doc.line(M, y, M + W, y); y += 3;
+  function frame() {
+    B(); doc.setLineWidth(0.8); doc.rect(8, 8, PW - 16, PH - 16); doc.setLineWidth(0.2); doc.rect(9.6, 9.6, PW - 19.2, PH - 19.2);
+  }
+  function runningHead() {
+    font('courier', 'normal', 8); B();
+    doc.text(ascii(`${T.title}  -  FILE ${fileNo}`), M, M - 2.5);
+    doc.text(ascii(T.stamp), PW - M, M - 2.5, { align: 'right' });
+    doc.setLineWidth(0.2); doc.line(M, M - 1, PW - M, M - 1);
+  }
+  function newPage() { doc.addPage(); frame(); runningHead(); y = M + 3; }
+  const need = h => { if (y + h > BOTTOM) newPage(); };
+  function stamp(text, cx, cy, ang) {
+    font('times', 'bold', text.length > 12 ? 12 : 15); const tw = doc.getTextWidth(text); const w = tw + 9, h = 10;
+    const r = ang * Math.PI / 180, dx = Math.cos(r), dy = -Math.sin(r), px = Math.sin(r), py = Math.cos(r);
+    const box = (ww, hh) => { const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + dx * a * ww / 2 + px * b * hh / 2, cy + dy * a * ww / 2 + py * b * hh / 2]); for (let i = 0; i < 4; i++) doc.line(c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]); };
+    B(); doc.setLineWidth(0.9); box(w, h); doc.setLineWidth(0.3); box(w - 2.4, h - 2.4);
+    doc.text(text, cx - dx * tw / 2 + px * 1.9, cy - dy * tw / 2 + py * 1.9, { angle: ang, charSpace: 0 });
+  }
+  function labelVal(label, val, x, yy, w) {
+    font('helvetica', 'bold', 6.3); B(); spaced(label.toUpperCase(), x + 1.5, yy + 3, { charSpace: 0.4 });
+    font('courier', 'bold', 10); const str = ascii(val || '-'); fit(str, w - 3, 10, 6.5); doc.text(doc.splitTextToSize(str, w - 3)[0], x + 1.5, yy + 8.2);
+  }
+  function grid(cells, x, yy, h) { // cells: [label, value, width]
+    B(); doc.setLineWidth(0.3); let cx = x;
+    cells.forEach(([l, v, w]) => { doc.rect(cx, yy, w, h); labelVal(l, v, cx, yy, w); cx += w; });
+  }
 
+  /* ---------- page 1: letterhead ---------- */
+  frame();
+  font('times', 'normal', 8.5); B(); spaced(T.top, PW / 2, y + 3, { align: 'center', charSpace: 0.9 });
+  y += 6;
+  doc.setLineWidth(0.6); doc.line(M, y, PW - M, y); doc.setLineWidth(0.2); doc.line(M, y + 1, PW - M, y + 1);
+  y += 9;
+  font('times', 'bold', 23); { let cs = 1.2, sz = 23; const tw = () => doc.getTextWidth(T.title) + cs * (T.title.length - 1); while (tw() > W && cs > 0.3) cs -= 0.1; while (tw() > W && sz > 14) { sz -= 0.5; doc.setFontSize(sz); } spaced(T.title, PW / 2, y, { align: 'center', charSpace: cs }); }
+  y += 6.5;
+  font('times', 'italic', 11); doc.text(ascii(T.sub), PW / 2, y, { align: 'center' });
+  y += 3.5;
+  doc.setLineWidth(0.2); doc.line(M, y, PW - M, y); doc.setLineWidth(0.6); doc.line(M, y + 1, PW - M, y + 1);
+  y += 6;
+
+  const leaderName = P0.nick ? `${P0.nick}` : PD.name;
+  const strengths = state.strengths.join(', ') || 'None recorded';
+  grid([['Designation', state.name || 'Untitled Assembly', W * 0.5], ['File No.', fileNo, W * 0.25], ['Date filed', today, W * 0.25]], M, y, 11); y += 11;
+  grid([[T.leader, leaderName, W * 0.5], ['Capacity', `${totalCap()} of ${state.deployCap}`, W * 0.25], ['Personnel', String(modelCount()), W * 0.25]], M, y, 11); y += 11;
+  grid([[PD.strengths?.choose > 1 ? 'Unique Strengths' : 'Strength', strengths, W * 0.5], ['Assembly', A ? A.short : 'Coterie', W * 0.25], ['Status', validate().length ? 'Irregular' : 'In order', W * 0.25]], M, y, 11); y += 11;
+
+  if (A) {
+    y += 4; font('helvetica', 'bold', 6.5); B(); spaced('STANDING PROTOCOLS  (p.' + A.page + ')', M, y + 2.5, { charSpace: 0.4 }); y += 4;
+    font('courier', 'normal', 8.8); const L = doc.splitTextToSize(ascii(A.rules.join('  ·  ')), W); doc.text(L, M, y + 3); y += L.length * 3.8 + 1;
+  }
+  y += 8;
+  font('times', 'bold', 12.5); spaced('I.  PERSONNEL', M, y + 4, { charSpace: 0.8 }); stamp(T.stamp, PW - M - 34, y + 2, 6); y += 6; doc.setLineWidth(0.3); doc.line(M, y, M + 60, y); y += 4;
+
+  /* ---------- personnel records ---------- */
   const usedWeapons = new Set();
-  state.entries.forEach(e => {
+  state.entries.forEach((e, ix) => {
     const d = defOf(e); const P = isProtag(e);
-    const lines = [];
-    const tags = [P ? 'Protagonist' : null, e.kind === 'unaligned' ? 'Unaligned' : null, d.entourage ? 'Entourage' : null, d.celebrant ? 'Celebrant' : null, e.kind === 'animal' ? 'Animal' : null].filter(Boolean);
-    if (P && state.strengths.length) lines.push(['Strength' + (state.strengths.length > 1 ? 's' : ''), state.strengths.join(', ')]);
-    if (d.burden) lines.push(['Burden / Design', `${d.burden} / ${d.design}`], ['Signature', `${d.rules[0]}; carries ${d.signature}`]);
+    const fields = [];
+    const role = d.name + (d.group ? `  (group of ${e.size})` : '');
+    const tags = [P ? T.leader : null, e.kind === 'unaligned' ? 'Unaligned hire' : null, d.entourage ? 'Entourage' : null, d.celebrant ? 'Celebrant' : null, e.kind === 'animal' ? 'Animal companion' : null].filter(Boolean);
+    if (P && state.strengths.length) fields.push([state.strengths.length > 1 ? 'Strengths' : 'Strength', state.strengths.join(', ')]);
+    if (d.burden) fields.push(['Burden', d.burden], ['Personal design', d.design], ['Signature', `${d.rules[0]}; carries ${d.signature}`]);
     const wps = [...e.weapons, ...(P && state.kit.length ? state.kit : [])];
-    if (e.kind === 'unaligned' && d.packages) lines.push(['Equipment', d.group ? e.packages.map((p, i) => `#${i + 1}: ${p}`).join('; ') : e.packages[0]]);
-    if (d.fixedKit) lines.push(['Carries', d.fixedKit]);
-    if (wps.length) lines.push(['Weapons', wps.map(w => { usedWeapons.add(w); const cc = weaponCost(e, w); return d.weapons?.some(x => x.name === w) ? `${w} (${cc})` : w; }).join(', ')]);
-    if (e.items.length) lines.push(['Equipment', e.items.map(i => { const r = itemDef(i.cat, i.name); return `${i.name} (${r?.item.cc ?? '?'}${r?.item.use ? ', 1/Incident' : ''}${r?.item.equation ? ', ' + r.item.equation : ''}; p.${r?.item.page ?? '?'})`; }).join('; ')]);
-    if (d.fixed) lines.push(['Always carries', d.fixed.join(', ')]);
-    if (d.rules?.length && !d.burden) lines.push(['Special rules', d.rules.join(', ') + ` (p.${d.page})`]);
-    if (e.kind === 'animal' || d.entourage) { const o = state.entries.find(x => x.uid === (e.owner || e.patron)); lines.push([e.kind === 'animal' ? 'Owner' : 'Patron', o ? label(o) : '-']); }
-    if (e.favoured) lines.push(['Note', 'Favoured Employment (-1 Capacity)']);
+    if (e.kind === 'unaligned' && d.packages) fields.push(['Issued', d.group ? e.packages.map((p, i) => `#${i + 1} ${p}`).join('; ') : e.packages[0]]);
+    if (d.fixedKit) fields.push(['Carries', d.fixedKit]);
+    if (wps.length) fields.push(['Arms & lights', wps.map(w => { usedWeapons.add(w); return d.weapons?.some(x => x.name === w) ? `${w} (${weaponCost(e, w)})` : w; }).join(', ')]);
+    if (e.items.length) fields.push(['Equipment', e.items.map(i => { const r = itemDef(i.cat, i.name); return `${i.name} (${r?.item.cc ?? '?'}${r?.item.use ? ', 1/Inc.' : ''}${r?.item.equation ? ', ' + r.item.equation : ''}; p.${r?.item.page ?? '?'})`; }).join('; ')]);
+    if (d.fixed) fields.push(['Always carries', d.fixed.join(', ')]);
+    if (d.rules?.length && !d.burden) fields.push(['Special rules', d.rules.join(', ') + `  (p.${d.page})`]);
+    if (e.kind === 'animal' || d.entourage) { const o = state.entries.find(x => x.uid === (e.owner || e.patron)); fields.push([e.kind === 'animal' ? 'Owner' : 'Patron', o ? label(o) : '-']); }
+    if (e.favoured) fields.push(['Note', 'Favoured Employment (-1 Capacity)']);
 
-    // estimate height
-    font('normal', 9.5);
-    let h = 16; lines.forEach(([k, v]) => h += doc.splitTextToSize(ascii(v), W - 32).length * 4.1 + 0.6);
-    need(h + 4);
+    const photoW = 22, photoH = 27, bodyX = M + photoW + 6, labW = 27, valW = W - (bodyX - M) - labW - 3;
+    font('courier', 'normal', 8.6);
+    const fh = fields.reduce((n, [, v]) => n + doc.splitTextToSize(ascii(v), valW).length * 3.7 + 1.2, 0);
+    const h = 8 + Math.max(photoH + 4, 23 + fh) + 2;
+    need(h + 3);
     const top = y;
-    font('bold', 12.5); const ttl = (e.nick ? e.nick : d.name) + (d.group ? ` x${e.size}` : ''); doc.text(ascii(ttl), M + 2, y + 5);
-    if (e.nick) { const tw = doc.getTextWidth(ascii(ttl)); font('normal', 9.5); doc.setTextColor(90); doc.text(ascii(d.name), M + 4 + tw, y + 5); doc.setTextColor(0); }
-    font('normal', 8.5); doc.setTextColor(90);
-    const right = `${tags.join(' / ')}${tags.length ? '   ' : ''}Capacity ${capOf(e)}${(e.kind === 'core' || e.kind === 'coterie') ? `   Carry ${carryUsed(e)}/${d.carry}` : ''}   p.${d.page}`;
-    doc.text(ascii(right), M + W - 2, y + 5, { align: 'right' }); doc.setTextColor(0);
-    y += 8;
-    // stats boxes
-    const keys = ['M', 'C', 'A', 'W', 'H', 'CR']; const bw = 11;
+    // header bar
+    B(); doc.rect(M, y, W, 6.5, 'F'); W1();
+    font('helvetica', 'bold', 7.5); spaced(`${T.record}  No. ${String(ix + 1).padStart(2, '0')}`, M + 2, y + 4.4, { charSpace: 0.6 });
+    font('helvetica', 'bold', 7.5); spaced(`CAPACITY ${capOf(e)}${(e.kind === 'core' || e.kind === 'coterie') ? `   ·   CARRY ${carryUsed(e)}/${d.carry}` : ''}   ·   p.${d.page}`, PW - M - 2, y + 4.4, { align: 'right', charSpace: 0.4 });
+    B(); y += 8;
+    // photo box
+    const px = M + 2, py = y;
+    doc.setLineWidth(0.3); doc.rect(px, py, photoW, photoH);
+    doc.setLineDashPattern([0.8, 0.8], 0); doc.line(px, py, px + photoW, py + photoH); doc.line(px + photoW, py, px, py + photoH); doc.setLineDashPattern([], 0);
+    doc.setFillColor(255); doc.rect(px + 2, py + photoH / 2 - 3.2, photoW - 4, 6.4, 'F'); B();
+    font('helvetica', 'bold', 5); doc.text(['PHOTOGRAPH', 'ON FILE'], px + photoW / 2, py + photoH / 2 - 0.6, { align: 'center' });
+    // name and role
+    font('courier', 'bold', 13); { const nm = ascii(e.nick || d.name); fit(nm, PW - M - 2 - 6 * 10.5 - bodyX - 3, 13, 8); doc.text(nm, bodyX, y + 4); }
+    font('times', 'italic', 10); doc.text(ascii(e.nick ? role : (tags.join('  ·  ') || role)), bodyX, y + 9);
+    if (e.nick && tags.length) { font('times', 'italic', 10); doc.text(ascii('  ·  ' + tags.join('  ·  ')), bodyX + doc.getTextWidth(ascii(role)), y + 9); }
+    // stats
+    const keys = ['M', 'C', 'A', 'W', 'H', 'CR'], sw = 10.5, sx = PW - M - 2 - keys.length * sw, sy = y;
     keys.forEach((k, i) => {
-      const x = M + 2 + i * bw;
-      doc.setFillColor(235, 235, 230); doc.rect(x, y, bw, 4, 'F'); doc.rect(x, y, bw, 8.5);
-      font('bold', 7.5); doc.text(k, x + bw / 2, y + 3, { align: 'center' });
-      font('normal', 10); doc.text(String(d.stats[k]), x + bw / 2, y + 7.6, { align: 'center' });
+      const x = sx + i * sw; doc.setLineWidth(0.3); doc.rect(x, sy, sw, 9.5); doc.line(x, sy + 3.8, x + sw, sy + 3.8);
+      font('helvetica', 'bold', 6.5); doc.text(k, x + sw / 2, sy + 2.9, { align: 'center' });
+      font('courier', 'bold', 11); doc.text(String(d.stats[k]), x + sw / 2, sy + 8.4, { align: 'center' });
     });
-    y += 11;
-    lines.forEach(([k, v]) => {
-      font('bold', 9); doc.text(ascii(k), M + 2, y + 3.2);
-      font('normal', 9.5); const L = doc.splitTextToSize(ascii(v), W - 32); doc.text(L, M + 30, y + 3.2); y += L.length * 4.1 + 0.6;
+    y += 14;
+    doc.setLineWidth(0.15); doc.line(bodyX, y - 1.5, PW - M - 2, y - 1.5);
+    fields.forEach(([k, v]) => {
+      font('helvetica', 'bold', 6.3); spaced(k.toUpperCase(), bodyX, y + 2.6, { charSpace: 0.3 });
+      font('courier', 'normal', 8.6); const L = doc.splitTextToSize(ascii(v), valW); doc.text(L, bodyX + labW, y + 2.8);
+      y += L.length * 3.7 + 1.2;
     });
-    y += 1.5;
-    doc.setDrawColor(170); doc.roundedRect(M, top, W, y - top, 1.5, 1.5); y += 3;
+    y = Math.max(y, py + photoH + 2) + 2;
+    doc.setLineWidth(0.4); doc.rect(M, top, W, y - top); y += 4;
   });
 
-  // Weapon reference
+  /* ---------- armoury annex ---------- */
   const rows = [];
   [...usedWeapons].forEach(w => { const { n, p } = weaponProfileFor(w); if (!p) return;
     if (p.kind) rows.push([n, 'Ranged', `${p.short} / ${p.long}`, p.leth, p.special]);
     if (p.melee) rows.push([n, 'Melee', `${p.melee.mod}, reach ${p.melee.reach}`, p.melee.leth, p.melee.special]);
     if (p.light) rows.push([n, 'Light', `${p.light.range}, ${p.light.shape}`, '-', p.light.rule]);
   });
-  const seen = new Set(); const uniq = rows.filter(r => { const k = r.join('|'); if (seen.has(k)) return false; seen.add(k); return true; });
+  const seen = new Set(); const uniq = rows.filter(r => { const k = r.join('|'); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => a[0].localeCompare(b[0]));
   if (uniq.length) {
-    need(14); y += 2; font('bold', 12); doc.text('Weapons and lights (p.396-397)', M, y + 4); y += 7;
-    const cols = [42, 18, 46, 18, W - 124];
-    const row = (r, bold) => { font(bold ? 'bold' : 'normal', 8.8); const L = r.map((c, i) => doc.splitTextToSize(ascii(c), cols[i] - 2)); const h = Math.max(...L.map(l => l.length)) * 3.8 + 1.2; need(h); let x = M; L.forEach((l, i) => { doc.text(l, x + 1, y + 3.1); x += cols[i]; }); y += h; doc.setDrawColor(210); doc.line(M, y, M + W, y); };
+    need(24); y += 1;
+    font('times', 'bold', 12.5); spaced('II.  ARMOURY ANNEX  (p.396-397)', M, y + 4, { charSpace: 0.8 }); y += 6; doc.setLineWidth(0.3); doc.line(M, y, M + 60, y); y += 4;
+    const cols = [40, 16, 42, 17, W - 115];
+    const row = (r, head) => {
+      font(head ? 'helvetica' : 'courier', head ? 'bold' : 'normal', head ? 6.8 : 8.4);
+      const L = r.map((c, i) => doc.splitTextToSize(ascii(head ? c.toUpperCase() : c), cols[i] - 3)); const h = Math.max(...L.map(l => l.length)) * 3.6 + 2.2; need(h);
+      if (head) { B(); doc.rect(M, y, W, h, 'F'); W1(); } else B();
+      let x = M; L.forEach((l, i) => { doc.text(l, x + 1.5, y + 3.3); x += cols[i]; });
+      B(); doc.setLineWidth(0.2); doc.rect(M, y, W, h); x = M; cols.slice(0, -1).forEach(c => { x += c; doc.line(x, y, x, y + h); });
+      y += h;
+    };
     row(['Weapon', 'Type', 'Range / Mod', 'Lethality', 'Special'], true);
-    uniq.sort((a, b) => a[0].localeCompare(b[0])).forEach(r => row(r));
+    uniq.forEach(r => row(r));
+    y += 2;
   }
   const unk = [...usedWeapons].filter(w => !weaponProfileFor(w).p);
-  if (unk.length) { y += 2; font('italic', 8.5); text(`No Armoury profile in the rulebook for: ${unk.join(', ')}.`, M); }
+  if (unk.length) { need(6); font('times', 'italic', 8.5); doc.text(doc.splitTextToSize(ascii(`No Armoury profile in the rulebook for: ${unk.join(', ')}.`), W), M, y + 3); y += 6; }
 
+  /* ---------- registrar's notes ---------- */
   const Wn = validate();
-  if (Wn.length) { y += 3; need(10); font('bold', 11); doc.setTextColor(170, 60, 40); doc.text('Checks', M, y + 4); y += 6; font('normal', 9); Wn.forEach(w => text('- ' + w.t, M)); doc.setTextColor(0); }
+  y += 3;
+  const noteLines = Wn.length ? Wn.map(w => '- ' + w.t) : ['No irregularities noted.'];
+  font('courier', 'normal', 8.6);
+  const nh = noteLines.reduce((n, t) => n + doc.splitTextToSize(ascii(t), W - 6).length * 3.7 + 0.8, 0) + 10;
+  need(nh + 30);
+  doc.setLineWidth(0.4); doc.rect(M, y, W, nh); doc.setLineWidth(0.15); doc.rect(M + 1, y + 1, W - 2, nh - 2);
+  font('helvetica', 'bold', 7); spaced(Wn.length ? "REGISTRAR'S NOTES  -  IRREGULARITIES" : "REGISTRAR'S NOTES", M + 3, y + 5, { charSpace: 0.5 });
+  let ny = y + 8; font('courier', 'normal', 8.6);
+  noteLines.forEach(t => { const L = doc.splitTextToSize(ascii(t), W - 6); doc.text(L, M + 3, ny + 2.6); ny += L.length * 3.7 + 0.8; });
+  y += nh + 12;
+  // signatures
+  const sw2 = (W - 10) / 2;
+  T.sign.forEach((s, i) => { const x = M + i * (sw2 + 10); doc.setLineWidth(0.3); doc.line(x, y, x + sw2, y); font('times', 'italic', 9); doc.text(ascii(s), x, y + 4); font('helvetica', 'bold', 5.8); spaced('SIGNATURE', x + sw2, y + 4, { align: 'right', charSpace: 0.4 }); });
+  y += 8;
 
+  /* ---------- footer ---------- */
   const pages = doc.getNumberOfPages();
-  for (let i = 1; i <= pages; i++) { doc.setPage(i); font('normal', 7.5); doc.setTextColor(130); doc.text(ascii(`${state.name || 'Untitled Assembly'} - Cosmic Horror Assembly Builder (unofficial) - page ${i}/${pages}`), 105, 292, { align: 'center' }); }
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); B();
+    doc.setLineWidth(0.2); doc.line(M, PH - 17, PW - M, PH - 17);
+    font('times', 'italic', 8); doc.text(ascii(T.foot), M, PH - 13.3);
+    font('courier', 'normal', 8); doc.text(`FOLIO ${i} OF ${pages}`, PW - M, PH - 13.3, { align: 'right' });
+    font('helvetica', 'normal', 5.5); doc.text('Unofficial Cosmic Horror Assembly Builder. Rules by name and page only.', M, PH - 10.6);
+  }
   const fn = (state.name || 'assembly').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'assembly';
   doc.save(fn + '.pdf');
   toast('PDF downloaded.');
