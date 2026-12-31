@@ -1,7 +1,7 @@
 /* Cosmic Horror – Assembly Builder. Data lives in data.js (window.CH_DATA). */
 (() => {
 'use strict';
-const VERSION = '1.3', UPDATED = '31 Dec 2026'; // raise both with every update, and the ?v= numbers in index.html
+const VERSION = '1.3.1', UPDATED = '31 Dec 2026'; // raise both with every update, and the ?v= numbers in index.html
 const D = window.CH_DATA;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
