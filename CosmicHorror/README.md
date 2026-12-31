@@ -28,6 +28,7 @@ Every entry gets a flat black-and-white portrait, drawn in the browser by `portr
 
 The builder's own version is shown in the header. With every update, raise `VERSION` and `UPDATED` at the top of `app.js`, raise the `?v=` numbers in `index.html` to match (so browsers fetch the new files), and add a line here.
 
+- **1.4** (31 Dec 2026): six new hairstyles for women.
 - **1.3.1** (31 Dec 2026): the downcast eyes are now closed on both sides of the face.
 - **1.3** (31 Dec 2026): more face variations, entries can be collapsed to one line, saved lists can be deleted.
 - **1.2** (30 Dec 2026): portraits, default names, Classified stamp, version number.
