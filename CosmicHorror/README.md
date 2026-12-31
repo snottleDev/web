@@ -20,6 +20,7 @@ Every entry gets a flat black-and-white portrait, drawn in the browser by `portr
 - Male / Female / Classified switches the portrait. A default name changes with it; a name you typed is kept.
 - New face and New name redraw one or the other.
 - Deep One, The Unmade and Recruited Ghoul start as Classified. Dog and Cat have fixed portraits.
+- Collapse turns an entry into a compact line on screen. The PDF always prints the full entry.
 - Portraits are saved with the list and printed in the photo boxes of the PDF. Lists saved before portraits existed get faces, but blank names stay blank.
 - The nine names in the `cast` list in `portraits.js` bring their own hand-made portrait when typed in the Name field.
 
@@ -27,6 +28,7 @@ Every entry gets a flat black-and-white portrait, drawn in the browser by `portr
 
 The builder's own version is shown in the header. With every update, raise `VERSION` and `UPDATED` at the top of `app.js`, raise the `?v=` numbers in `index.html` to match (so browsers fetch the new files), and add a line here.
 
+- **1.3** (31 Dec 2026): more face variations, entries can be collapsed to one line, saved lists can be deleted.
 - **1.2** (30 Dec 2026): portraits, default names, Classified stamp, version number.
 - **1.1** (30 Dec 2026): dossier-style PDF.
 - **1.0** (17 Dec 2026): first release, with optional names for Subjects.

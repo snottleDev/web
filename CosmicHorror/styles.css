@@ -76,3 +76,17 @@ table.stats th { color: var(--mute); font-weight: 400; }
 .whom .nick { min-width: 0; }
 .whom input[type=text] { width: 100%; min-width: 0; }
 .row .f { min-width: 0; max-width: 100%; }
+#rosterTools { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 8px; }
+.card.line { display: flex; align-items: center; gap: 12px; padding: 6px 12px; margin-bottom: 6px; }
+.thumb { flex: none; width: 44px; height: 54px; background: #000; border: 1px solid var(--line); }
+.thumb svg { display: block; width: 100%; height: 100%; }
+.lineMain { flex: 1; min-width: 0; }
+.line .name { font-size: 1.05rem; overflow-wrap: anywhere; }
+.line .meta b { color: var(--ink); font-weight: 600; }
+.gear { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lineEnd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 560px) { .card.line { flex-wrap: wrap; } .lineMain { flex-basis: 60%; } .lineEnd { flex-basis: 100%; justify-content: space-between; } .gear { white-space: normal; } }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: min(520px, 92vw); }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+#deleteList { list-style: none; margin: 0 0 10px; padding: 0; max-height: 50vh; overflow: auto; }
+#deleteList li { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

@@ -1,7 +1,7 @@
 /* Cosmic Horror – Assembly Builder. Data lives in data.js (window.CH_DATA). */
 (() => {
 'use strict';
-const VERSION = '1.2', UPDATED = '30 Dec 2026'; // raise both with every update, and the ?v= numbers in index.html
+const VERSION = '1.3', UPDATED = '31 Dec 2026'; // raise both with every update, and the ?v= numbers in index.html
 const D = window.CH_DATA;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -227,16 +227,36 @@ function render() {
     <div class="meta">${A ? esc(A.name) + ` (p.${A.page}) · Assembly rules: ${A.rules.map(esc).join(', ')}` : 'Coterie: one Unaffiliated Protagonist and Unaligned Subjects (p.306–307)'}</div>`;
   const W = validate();
   $('#warnings').innerHTML = W.length ? `<h2>Checks</h2><ul>${W.map(w => `<li class="${w.lvl}">${esc(w.t)}</li>`).join('')}</ul>` : `<p class="ok">✓ No problems found.</p>`;
-  $('#roster').innerHTML = state.entries.map(cardHTML).join('');
+  $('#rosterTools').innerHTML = `<button class="btn small" type="button" data-all="1">Collapse all</button> <button class="btn small" type="button" data-all="">Expand all</button>`;
+  $('#roster').innerHTML = state.entries.map(e => e.collapsed ? lineHTML(e) : cardHTML(e)).join('');
   renderAdd();
 }
 function modelCount() { return state.entries.reduce((n, e) => n + (defOf(e).group ? Number(e.size) : 1) + (e.id === 'witch-of-arkham' ? 1 : 0), 0); }
 
+const kindClass = e => `${isProtag(e) ? 'protag' : ''} ${e.kind === 'unaligned' || e.kind === 'animal' ? 'unal' : ''}`;
+/* What an entry carries, in one line, for the compact view. */
+function gearLine(e) {
+  const d = defOf(e), out = [];
+  if (isProtag(e)) out.push(...state.strengths, ...state.kit);
+  out.push(...e.weapons, ...e.items.map(i => i.name));
+  if (e.packages) out.push(...e.packages.filter(Boolean));
+  if (d.fixedKit) out.push(d.fixedKit);
+  return out.join(', ');
+}
+function lineHTML(e) {
+  const d = defOf(e), gear = gearLine(e), over = (e.kind === 'core' || e.kind === 'coterie') && carryUsed(e) > d.carry;
+  return `<article class="card line ${kindClass(e)}" data-uid="${e.uid}"><div class="thumb" aria-hidden="true">${portraitSVG(e)}</div>
+    <div class="lineMain"><div><span class="name">${esc(e.nick || d.name)}</span>${e.nick ? ` <span class="meta">${esc(d.name)}</span>` : ''}${d.group ? ` <span class="meta">×${e.size}</span>` : ''}</div>
+    <div class="meta">${['M', 'C', 'A', 'W', 'H', 'CR'].map(k => `${k}&nbsp;<b>${d.stats[k]}</b>`).join(' · ')}</div>${gear ? `<div class="meta gear">${esc(gear)}</div>` : ''}</div>
+    <div class="lineEnd"><span class="meta">Capacity ${capOf(e)}${(e.kind === 'core' || e.kind === 'coterie') ? ` · <span class="carry ${over ? 'over' : ''}">Carry ${carryUsed(e)}/${d.carry}</span>` : ''}</span>
+    <button class="btn small" data-act="fold" type="button" aria-expanded="false">Expand</button></div></article>`;
+}
 function cardHTML(e) {
   const d = defOf(e); const P = isProtag(e); const A = asm();
   let h = `<article class="card ${P ? 'protag' : ''} ${e.kind === 'unaligned' || e.kind === 'animal' ? 'unal' : ''}" data-uid="${e.uid}">`;
   h += `<div class="head"><div><span class="name">${esc(d.name)}</span>${P ? '<span class="tag">Protagonist</span>' : ''}${e.kind === 'unaligned' ? '<span class="tag">Unaligned</span>' : ''}${d.entourage ? '<span class="tag">Entourage</span>' : ''}${d.celebrant ? '<span class="tag">Celebrant</span>' : ''}${e.kind === 'animal' ? '<span class="tag">Animal</span>' : ''}`;
   h += ` <span class="meta">p.${d.page}</span></div><div class="meta">Capacity ${capOf(e)}${(e.kind === 'core' || e.kind === 'coterie') ? ` · <span class="carry ${carryUsed(e) > d.carry ? 'over' : ''}">Carry ${carryUsed(e)}/${d.carry}</span>` : ''}`;
+  h += ` <button class="btn small" data-act="fold" type="button" aria-expanded="true">Collapse</button>`;
   if (!P) h += ` <button class="btn small" data-act="dup" type="button">Copy</button> <button class="btn small danger" data-act="del" type="button">Remove</button>`;
   h += `</div></div>`;
   h += `<div class="who"><div class="photo" aria-hidden="true">${portraitSVG(e)}</div><div class="whom">`;
@@ -319,7 +339,12 @@ function setup() {
       state.entries = state.entries.filter(x => x !== e);
       state.entries.forEach(x => { if (x.owner === e.uid) x.owner = ''; if (x.patron === e.uid) x.patron = ''; });
     }
-    if (b.dataset.act === 'dup') { const c = JSON.parse(JSON.stringify(e)); c.uid = uid(); c.favoured = false; c.nick = ''; if (c.portrait && c.portrait.sex !== 'x') setFace(c, c.portrait.sex); c.isNew = true; state.entries.splice(state.entries.indexOf(e) + 1, 0, c); }
+    if (b.dataset.act === 'dup') { const c = JSON.parse(JSON.stringify(e)); c.uid = uid(); c.favoured = false; c.collapsed = false; c.nick = ''; if (c.portrait && c.portrait.sex !== 'x') setFace(c, c.portrait.sex); c.isNew = true; state.entries.splice(state.entries.indexOf(e) + 1, 0, c); }
+    if (b.dataset.act === 'fold') {
+      e.collapsed = !e.collapsed; render();
+      document.querySelector(`[data-uid="${e.uid}"] [data-act=fold]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (b.dataset.act === 'sex') {
       if (e.portrait.sex === b.dataset.sex && (e.nick || !takesName(e))) return;
       const ours = nameIsOurs(e); if (e.portrait.sex !== b.dataset.sex) setFace(e, b.dataset.sex);
@@ -358,6 +383,16 @@ function setup() {
   $('#btnSave').addEventListener('click', saveList);
   $('#savedLists').addEventListener('change', ev => { if (!ev.target.value) return; const all = loadAll(); const s = all[ev.target.value]; if (s) { state = JSON.parse(JSON.stringify(s)); render(); toast('Loaded “' + ev.target.value + '”.'); } ev.target.value = ''; });
   $('#btnPdf').addEventListener('click', makePdf);
+  $('#rosterTools').addEventListener('click', ev => { const b = ev.target.closest('[data-all]'); if (!b) return; state.entries.forEach(e => { e.collapsed = !!b.dataset.all; }); render(); });
+  $('#btnDelete').addEventListener('click', () => { drawDelete(); $('#deleteBox').showModal(); });
+  $('#deleteBox').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.id === 'deleteClose') { $('#deleteBox').close(); return; }
+    const name = b.closest('li').dataset.name;
+    if (b.dataset.del === 'ask') { drawDelete(name); $('#deleteList [data-del=no]').focus(); }
+    else if (b.dataset.del === 'no') drawDelete();
+    else { const all = loadAll(); delete all[name]; localStorage.setItem(STORE, JSON.stringify(all)); refreshSaved(); drawDelete(); toast('Deleted “' + name + '”.'); $('#deleteClose').focus(); }
+  });
   refreshSaved();
   const last = localStorage.getItem(STORE + '-current');
   if (last) { try { const s = JSON.parse(last); if (s.assembly === 'coterie' || ASM[s.assembly]) state = s; } catch (e) {} }
@@ -368,6 +403,12 @@ function label(e) { return e.nick ? `${e.nick} (${defOf(e).name})` : defOf(e).na
 function entryOf(el) { const c = el.closest('[data-uid]'); return c && state.entries.find(e => e.uid === c.dataset.uid); }
 function loadAll() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
 function refreshSaved() { const all = loadAll(); $('#savedLists').innerHTML = `<option value="">Load saved…</option>` + Object.keys(all).sort().map(k => `<option>${esc(k)}</option>`).join(''); }
+function drawDelete(asking) {
+  const names = Object.keys(loadAll()).sort();
+  $('#deleteList').innerHTML = names.map(n => `<li data-name="${esc(n)}"><span>${esc(n)}</span>${n === asking
+    ? '<span class="ask">Delete for good? <button class="btn small danger" type="button" data-del="yes">Yes, delete</button> <button class="btn small" type="button" data-del="no">Keep</button></span>'
+    : `<button class="btn small danger" type="button" data-del="ask" aria-label="Delete ${esc(n)}">Delete</button>`}</li>`).join('') || '<li class="meta">No saved lists in this browser.</li>';
+}
 function saveList() {
   const name = (state.name || '').trim() || 'Untitled Assembly'; state.name = name;
   const all = loadAll(); all[name] = state; localStorage.setItem(STORE, JSON.stringify(all)); refreshSaved(); render(); toast('Saved “' + name + '” in this browser.');
